@@ -1,0 +1,127 @@
+name: MailSure
+options:
+  bundleIdPrefix: com.macloving.mailsure
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  developmentLanguage: en
+configFiles:
+  Debug: Config/Version.xcconfig
+  Release: Config/Version.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: NO
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+packages:
+  MailSureCore:
+    path: Packages/MailSureCore
+  # Referenced from its checkout on this Mac (the GitHub repository is private), tag 0.8.1.
+  MaclovingKit:
+    url: https://github.com/maclovingapp-org/macloving-kit
+    from: 1.0.0
+targets:
+  MailSure:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+          - "AppIcon.icon"
+          - "AppIcon.icon/**"
+      - path: App/Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
+      - path: LICENSES.md
+        buildPhase: resources
+    dependencies:
+      - package: MailSureCore
+        product: MailSureCore
+      - package: MaclovingKit
+        product: MaclovingKit
+      - package: MaclovingKit
+        product: MaclovingOnboarding
+    info:
+      path: App/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: MailSure
+        CFBundleName: MailSure
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: "26.0"
+        NSHumanReadableCopyright: "© 2026 Macloving, a Space Cherries LLC product. All rights reserved."
+        NSSupportsAutomaticTermination: false
+        NSSupportsSuddenTermination: false
+        # Sparkle in a sandboxed app installs updates through its launcher service.
+        SUEnableInstallerLauncherService: true
+        # Sparkle EdDSA public key (private key: login keychain, generate_keys --account mailsure). Never change
+        # it: shipped copies only accept updates signed with this key.
+        SUPublicEDKey: K/axgkLGbThKrU5+5/XnA4/OOfWki2pHU6vsheY/iTM=
+    entitlements:
+      path: App/Resources/MailSure.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # The Reacher server, the Fly.io API, and Macloving updates.
+        com.apple.security.network.client: true
+        # CSV files chosen in Open and Save panels.
+        com.apple.security.files.user-selected.read-write: true
+        # Sparkle's installer services (sandboxed apps only).
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - $(PRODUCT_BUNDLE_IDENTIFIER)-spks
+          - $(PRODUCT_BUNDLE_IDENTIFIER)-spki
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.mailsure
+        PRODUCT_NAME: MailSure
+        PRODUCT_MODULE_NAME: MailSure
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+        Release:
+          DEPLOYMENT_POSTPROCESSING: YES
+  MailSureTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: MailSure
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.mailsure.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MailSure.app/Contents/MacOS/MailSure"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  MailSure:
+    build:
+      targets:
+        MailSure: all
+      postActions:
+        - name: Thin embedded frameworks to arm64
+          script: '"$SRCROOT/script/thin-frameworks.sh"'
+          settingsTarget: MailSure
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - MailSureTests
+    archive:
+      config: Release

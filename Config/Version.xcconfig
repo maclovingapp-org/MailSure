@@ -1,0 +1,10 @@
+// MailSure version and update settings.
+
+// User-visible version (CFBundleShortVersionString). Set for each release. Never shown with
+// the build number.
+MARKETING_VERSION = 1.2.0
+// Build number (CFBundleVersion). Release builds get theirs from Macloving.
+CURRENT_PROJECT_VERSION = 1
+
+// Sparkle: MaclovingKit sets the feed (https://macloving.app/api/v1/apps/mailsure/appcast.xml), so there is
+// no SUFeedURL. The EdDSA public key is SUPublicEDKey in project.yml.
