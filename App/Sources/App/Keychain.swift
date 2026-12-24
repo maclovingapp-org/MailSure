@@ -8,8 +8,8 @@ enum Keychain {
     static let service = "com.macloving.mailsure"
 
     #if DEBUG
-    /// Offscreen renders never read or change the person's secrets.
-    nonisolated(unsafe) static var isOff = false
+    /// Offscreen renders and unit tests never read or change the person's secrets.
+    nonisolated(unsafe) static var isOff = MailSureApp.isHostingUnitTests
     #endif
 
     enum Item: String {

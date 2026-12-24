@@ -32,7 +32,7 @@ enum OffscreenShots {
             ("check-empty", { $0.screen = .check }),
             ("check-result", { model in
                 model.screen = .check
-                model.checkInput = "anna@gmial.com"
+                model.checkInput = "anna@gmial.example"
                 model.checkResult = samples[0]
             }),
             ("check-undeliverable", { model in
@@ -42,7 +42,7 @@ enum OffscreenShots {
             }),
             ("check-risky", { model in
                 model.screen = .check
-                model.checkInput = "info@brightlake.io"
+                model.checkInput = "info@brightlake.example"
                 model.checkResult = samples[3]
                 model.history = samples
             }),
@@ -62,7 +62,7 @@ enum OffscreenShots {
             ("verify-5-waiting", { verify($0, tested(samples[3], .waiting, minutesAgo: 4)) }),
             ("verify-6-delayed", { model in
                 verify(model, tested(samples[3], .waiting, minutesAgo: 130, isDelayed: true))
-                model.mailboxProblem = "Couldn’t look for a bounce: Couldn’t connect to imap.gmail.com. The Internet connection appears to be offline."
+                model.mailboxProblem = "Couldn’t look for a bounce: Couldn’t connect to imap.example.com. The Internet connection appears to be offline."
             }),
             ("verify-7-verified", { verify($0, tested(samples[3], .verified, minutesAgo: 75)) }),
             ("verify-8-bounced", { verify($0, tested(samples[3], .bounced, minutesAgo: 20, bounce: Bounce(
@@ -143,7 +143,7 @@ enum OffscreenShots {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    private static let sampleMailbox = MailboxAccount(provider: .gmail, address: "maya.lind@gmail.com", name: "Maya Lind",
+    private static let sampleMailbox = MailboxAccount(provider: .gmail, address: "maya@example.com", name: "Maya Lind",
                                                       smtp: MailProvider.gmail.servers!.smtp, imap: MailProvider.gmail.servers!.imap)
 
     private static func verify(_ model: AppModel, _ result: VerificationResult, mailbox: Bool = true) {
@@ -184,12 +184,12 @@ enum OffscreenShots {
     static func sampleResults() -> [VerificationResult] {
         let now = Date()
         return [
-            VerificationResult(input: "anna@gmial.com", email: "anna@gmial.com", verdict: .undeliverable, reasons: [.noMailServer],
-                               suggestion: "anna@gmail.com", domain: "gmial.com", source: .server,
+            VerificationResult(input: "anna@gmial.example", email: "anna@gmial.example", verdict: .undeliverable, reasons: [.noMailServer],
+                               suggestion: "anna@gmail.example", domain: "gmial.example", source: .server,
                                checkedAt: now.addingTimeInterval(-60), duration: 2.1),
-            VerificationResult(input: "jonas.berg@northwind.se", email: "jonas.berg@northwind.se", verdict: .deliverable,
-                               reasons: [.mailboxExists], domain: "northwind.se",
-                               mxRecords: [MXRecord(preference: 0, host: "northwind-se.mail.protection.outlook.com")],
+            VerificationResult(input: "jonas@northwind.example", email: "jonas@northwind.example", verdict: .deliverable,
+                               reasons: [.mailboxExists], domain: "northwind.example",
+                               mxRecords: [MXRecord(preference: 0, host: "mx.northwind.example")],
                                isCatchAll: false, smtp: SMTPDetails(canConnect: true, method: "Smtp"), source: .server,
                                checkedAt: now.addingTimeInterval(-300), duration: 3.4),
             VerificationResult(input: "nobody@example.org", email: "nobody@example.org", verdict: .undeliverable,
@@ -197,16 +197,16 @@ enum OffscreenShots {
                                mxRecords: [MXRecord(preference: 0, host: "mx1.example.org"), MXRecord(preference: 1, host: "mx2.example.org")],
                                isCatchAll: false, smtp: SMTPDetails(canConnect: true, method: "Smtp"), source: .server,
                                checkedAt: now.addingTimeInterval(-900), duration: 4.0),
-            VerificationResult(input: "info@brightlake.io", email: "info@brightlake.io", verdict: .risky,
-                               reasons: [.catchAll, .roleAccount], domain: "brightlake.io",
-                               mxRecords: [MXRecord(preference: 0, host: "aspmx.l.google.com")], isRoleAccount: true,
+            VerificationResult(input: "info@brightlake.example", email: "info@brightlake.example", verdict: .risky,
+                               reasons: [.catchAll, .roleAccount], domain: "brightlake.example",
+                               mxRecords: [MXRecord(preference: 0, host: "mx.brightlake.example")], isRoleAccount: true,
                                isCatchAll: true, smtp: SMTPDetails(canConnect: true, method: "Smtp"), source: .server,
                                checkedAt: now.addingTimeInterval(-3600), duration: 5.2),
-            VerificationResult(input: "temp123@yopmail.com", email: "temp123@yopmail.com", verdict: .risky,
-                               reasons: [.mailboxExists, .disposable], domain: "yopmail.com", isDisposable: true,
+            VerificationResult(input: "temp123@tempbox.example", email: "temp123@tempbox.example", verdict: .risky,
+                               reasons: [.mailboxExists, .disposable], domain: "tempbox.example", isDisposable: true,
                                isCatchAll: false, source: .server, checkedAt: now.addingTimeInterval(-7200), duration: 1.8),
-            VerificationResult(input: "sam@yahoo.com", email: "sam@yahoo.com", verdict: .unknown,
-                               reasons: [.providerHidesMailboxes], domain: "yahoo.com", isFreeProvider: true,
+            VerificationResult(input: "sam@freemail.example", email: "sam@freemail.example", verdict: .unknown,
+                               reasons: [.providerHidesMailboxes], domain: "freemail.example", isFreeProvider: true,
                                source: .server, checkedAt: now.addingTimeInterval(-86400), duration: 6.0),
         ]
     }

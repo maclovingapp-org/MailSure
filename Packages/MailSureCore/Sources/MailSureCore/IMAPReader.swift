@@ -153,7 +153,7 @@ struct IMAPReader: Sendable {
     /// The byte count when a line ends in `{123}`.
     static func literalSize(_ line: String) -> Int? {
         guard line.hasSuffix("}"), let open = line.lastIndex(of: "{") else { return nil }
-        return Int(line[line.index(after: open)...].dropLast())
+        return Int(line[line.index(after: open)...].dropLast()).flatMap { $0 >= 0 ? $0 : nil }
     }
 
     /// `* LIST (\HasNoChildren \Junk) "/" "[Gmail]/Spam"` as its flags (uppercased) and name.

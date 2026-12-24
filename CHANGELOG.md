@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 — 2026-12-24
+
+- One damaged entry no longer wipes your whole history.
+- Stopping a bulk check no longer marks unfinished addresses as Unknown.
+- A bad reply from a mail server can no longer crash MailSure.
+- Bulk checks do far less writing to disk.
+- Fly.io server details are no longer kept in a disk cache.
+
 ## 1.2.0 — 2026-12-19
 
 - Verify risky and unknown results: MailSure checks the address again, then offers to send one test email from your own mailbox.

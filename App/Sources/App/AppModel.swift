@@ -82,6 +82,8 @@ final class AppModel {
     var bulkFilter: Verdict?
     var isBulkRunning = false
     private var bulkTask: Task<Void, Never>?
+    /// Tells the current run from one that was stopped but is still winding down.
+    private var bulkRun = 0
 
     // History
     var history: [VerificationResult] = []
@@ -269,6 +271,8 @@ final class AppModel {
         let pending = bulkRows.filter { $0.result == nil }
         guard !pending.isEmpty else { return }
         isBulkRunning = true
+        bulkRun += 1
+        let run = bulkRun
         let verifier = verifier
         let seconds = defaults.double(forKey: DefaultsKey.perDomainSeconds)
         let pacing = BulkPacing(concurrency: defaults.integer(forKey: DefaultsKey.concurrency),
@@ -279,20 +283,26 @@ final class AppModel {
         bulkTask = Task {
             let runner = BulkRunner(pacing: pacing) { await verifier.verify($0) }
             await runner.run(inputs) { index, result in
-                await self.finishBulkRow(id: ids[index], result: result, save: saveBulk)
+                await self.finishBulkRow(id: ids[index], result: result, run: run, save: saveBulk)
             }
+            do { try await historyStore.flush() } catch { lastError = "Couldn’t save to History: \(error.localizedDescription)" }
+            guard run == bulkRun else { return }
             isBulkRunning = false
             bulkTask = nil
         }
     }
 
-    private func finishBulkRow(id: Int, result: VerificationResult, save: Bool) async {
-        guard let index = bulkRows.firstIndex(where: { $0.id == id }) else { return }
+    private func finishBulkRow(id: Int, result: VerificationResult, run: Int, save: Bool) async {
+        guard run == bulkRun, let index = bulkRows.firstIndex(where: { $0.id == id }) else { return }
         bulkRows[index].result = result
-        if save { await record([result]) }
+        if save {
+            await historyStore.addSoon([result])
+            showInMemory([result])
+        }
     }
 
     func stopBulk() {
+        bulkRun += 1
         bulkTask?.cancel()
         bulkTask = nil
         isBulkRunning = false
@@ -319,11 +329,15 @@ final class AppModel {
     func record(_ results: [VerificationResult]) async {
         do {
             try await historyStore.add(results)
-            history.insert(contentsOf: results.reversed(), at: 0)
-            if history.count > HistoryStore.limit { history.removeLast(history.count - HistoryStore.limit) }
+            showInMemory(results)
         } catch {
             lastError = "Couldn’t save to History: \(error.localizedDescription)"
         }
+    }
+
+    private func showInMemory(_ results: [VerificationResult]) {
+        history.insert(contentsOf: results.reversed(), at: 0)
+        if history.count > HistoryStore.limit { history.removeLast(history.count - HistoryStore.limit) }
     }
 
     /// Opens History with this check selected, clearing any filter that would hide it.
@@ -338,7 +352,7 @@ final class AppModel {
         guard !ids.isEmpty else { return }
         history.removeAll { ids.contains($0.id) }
         historySelection.subtract(ids)
-        Task { try? await historyStore.remove(ids: ids) }
+        saveHistory { try await $0.remove(ids: ids) }
     }
 
     func clearHistory() {
@@ -350,7 +364,13 @@ final class AppModel {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         history = []
         historySelection = []
-        Task { try? await historyStore.removeAll() }
+        saveHistory { try await $0.removeAll() }
+    }
+
+    private func saveHistory(_ change: @escaping @Sendable (HistoryStore) async throws -> Void) {
+        Task {
+            do { try await change(historyStore) } catch { lastError = "Couldn’t save History: \(error.localizedDescription)" }
+        }
     }
 
     func exportHistory(_ items: [VerificationResult]) {

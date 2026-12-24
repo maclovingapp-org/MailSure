@@ -24,7 +24,17 @@ enum Main {
 struct MailSureApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var macloving = Macloving(appSlug: Brand.slug)
-    @State private var model = AppModel()
+    @State private var model: AppModel
+
+    /// The app is only the host of its unit tests: no window, no saved history, no keychain.
+    nonisolated static let isHostingUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    init() {
+        let model = AppModel()
+        if Self.isHostingUnitTests { model.loadsHistory = false }
+        _model = State(initialValue: model)
+        AppDelegate.historyStore = model.historyStore
+    }
 
     var body: some Scene {
         Window(Brand.name, id: "main") {
@@ -34,6 +44,7 @@ struct MailSureApp: App {
                 .frame(minWidth: 900, minHeight: 560)
         }
         .windowStyle(.hiddenTitleBar)
+        .defaultLaunchBehavior(Self.isHostingUnitTests ? .suppressed : .automatic)
         .defaultSize(width: 1100, height: 700)
         .commands {
             MaclovingCommands(macloving: macloving)
@@ -95,6 +106,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Development builds never ask about automatic update checks.
         UserDefaults.standard.register(defaults: ["SUEnableAutomaticChecks": false])
         #endif
+    }
+
+    @MainActor static var historyStore: HistoryStore?
+
+    /// Bulk results are saved a few seconds late; the last ones are written before quitting.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let store = Self.historyStore else { return .terminateNow }
+        Task {
+            try? await store.flush()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

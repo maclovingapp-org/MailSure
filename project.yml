@@ -24,10 +24,13 @@ settings:
 packages:
   MailSureCore:
     path: Packages/MailSureCore
-  # Referenced from its checkout on this Mac (the GitHub repository is private), tag 0.8.1.
   MaclovingKit:
     url: https://github.com/maclovingapp-org/macloving-kit
-    from: 1.0.0
+    minorVersion: 0.8.2
+  # Used through MaclovingKit; listed here only to keep the version at or above the one with the security fixes.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.11.1
 targets:
   MailSure:
     type: application

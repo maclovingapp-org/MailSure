@@ -46,6 +46,8 @@ public actor BulkRunner {
                     if wait > .zero { try? await Task.sleep(for: wait) }
                     if Task.isCancelled { return }
                     let result = await check(input)
+                    // Stopping interrupts the check, whose answer then says nothing about the address.
+                    if Task.isCancelled { return }
                     await onResult(position, result)
                 }
                 running += 1

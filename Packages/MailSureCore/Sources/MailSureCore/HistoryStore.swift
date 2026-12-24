@@ -7,9 +7,14 @@ public actor HistoryStore {
     private let fileURL: URL
     private var items: [VerificationResult]
     private var loaded = false
+    /// The file has something this version couldn't read, so it is copied before being written over.
+    private var isDamaged = false
+    private let saveDelay: Duration
+    private var pendingSave: Task<Void, Never>?
 
-    public init(fileURL: URL) {
+    public init(fileURL: URL, saveDelay: Duration = .seconds(5)) {
         self.fileURL = fileURL
+        self.saveDelay = saveDelay
         self.items = []
     }
 
@@ -24,16 +29,46 @@ public actor HistoryStore {
         var items: [VerificationResult]
     }
 
+    /// Reads entry by entry, so one that can't be read doesn't cost the others.
+    private struct SavedFile: Decodable {
+        struct Entry: Decodable {
+            var result: VerificationResult?
+            init(from decoder: Decoder) { result = try? VerificationResult(from: decoder) }
+        }
+        var items: [Entry]
+    }
+
     public func all() -> [VerificationResult] {
         loadIfNeeded()
         return items
     }
 
     public func add(_ results: [VerificationResult]) throws {
+        insert(results)
+        try save()
+    }
+
+    /// Adds results that arrive in quick succession, as in a bulk run. The whole history is one file, so it is
+    /// written a few seconds later with everything that came in meanwhile. Call `flush` at the end.
+    public func addSoon(_ results: [VerificationResult]) {
+        insert(results)
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [saveDelay] in
+            try? await Task.sleep(for: saveDelay)
+            guard !Task.isCancelled else { return }
+            try? self.save()
+        }
+    }
+
+    /// Writes what `addSoon` hasn't written yet. After a failed write it tries again.
+    public func flush() throws {
+        if pendingSave != nil { try save() }
+    }
+
+    private func insert(_ results: [VerificationResult]) {
         loadIfNeeded()
         items.insert(contentsOf: results.reversed(), at: 0)
         if items.count > Self.limit { items.removeLast(items.count - Self.limit) }
-        try save()
     }
 
     /// Replaces a saved result with a newer version of itself. Does nothing when it was deleted.
@@ -53,22 +88,38 @@ public actor HistoryStore {
     public func removeAll() throws {
         items = []
         loaded = true
+        isDamaged = false
         try save()
+        let folder = fileURL.deletingLastPathComponent()
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasPrefix(Self.damagedPrefix) {
+            try FileManager.default.removeItem(at: folder.appending(path: name))
+        }
     }
 
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
-        guard let data = try? Data(contentsOf: fileURL) else { return }
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        items = (try? decoder.decode(File.self, from: data))?.items ?? []
+        let entries = (try? decoder.decode(SavedFile.self, from: Data(contentsOf: fileURL)))?.items
+        items = entries?.compactMap(\.result) ?? []
+        isDamaged = items.count != entries?.count
     }
+
+    private static let damagedPrefix = "history-damaged-"
 
     private func save() throws {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if isDamaged {
+            let copy = fileURL.deletingLastPathComponent().appending(path: "\(Self.damagedPrefix)\(Int(Date().timeIntervalSince1970)).json")
+            try FileManager.default.copyItem(at: fileURL, to: copy)
+            isDamaged = false
+        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(File(items: items)).write(to: fileURL, options: .atomic)
+        pendingSave?.cancel()
+        pendingSave = nil
     }
 }

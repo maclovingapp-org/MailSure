@@ -49,6 +49,22 @@ import Testing
     }
 }
 
+extension BulkRunnerTests {
+    /// Stopping interrupts the checks under way; their "couldn't reach the server" answers mean nothing.
+    @Test func deliversNothingFromInterruptedChecks() async {
+        let delivered = Mutex(0)
+        let runner = BulkRunner(pacing: BulkPacing(concurrency: 4, perDomainInterval: .zero)) { input in
+            try? await Task.sleep(for: .seconds(30))
+            return VerificationResult(input: input, email: input, verdict: .unknown, reasons: [.serverError])
+        }
+        let task = Task { await runner.run((0..<20).map { "u\($0)@d\($0).com" }) { _, _ in delivered.withLock { $0 += 1 } } }
+        try? await Task.sleep(for: .milliseconds(100))
+        task.cancel()
+        await task.value
+        #expect(delivered.withLock { $0 } == 0)
+    }
+}
+
 @Suite struct CSVTests {
     @Test func parsesQuotesAndNewlines() {
         let rows = CSV.parse("name,email\r\n\"Smith, Anna\",anna@example.com\n\"Bob \"\"B\"\"\",bob@example.org\n\n")
@@ -120,5 +136,65 @@ import Testing
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: url)
         #expect(await HistoryStore(fileURL: url).all().isEmpty)
+    }
+
+    private func result(_ n: Int) -> VerificationResult {
+        VerificationResult(input: "p\(n)", email: "p\(n)@example.com", verdict: .deliverable, reasons: [.mailboxExists])
+    }
+
+    private func setAside(_ url: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("history-damaged-") }
+    }
+
+    @Test func aDamagedFileIsSetAsideBeforeItIsReplaced() async throws {
+        let url = tempURL()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{\"version\":1,\"items\":[{\"half".utf8).write(to: url)
+        let store = HistoryStore(fileURL: url)
+        #expect(await store.all().isEmpty)
+        #expect(try setAside(url).isEmpty, "reading alone changes nothing")
+        try await store.add([result(1)])
+        let kept = try #require(try setAside(url).first)
+        #expect(try Data(contentsOf: kept) == Data("{\"version\":1,\"items\":[{\"half".utf8))
+        #expect(await HistoryStore(fileURL: url).all().count == 1)
+        // Clearing the history clears that copy too: it holds the same addresses.
+        try await store.removeAll()
+        #expect(try setAside(url).isEmpty)
+    }
+
+    /// One entry this version can't read (saved by a newer one, say) must not cost all the others.
+    @Test func anUnreadableEntryDoesNotLoseTheRest() async throws {
+        let url = tempURL()
+        try await HistoryStore(fileURL: url).add([result(1), result(2), result(3)])
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let marker = "\"email\":\"p2@example.com\""
+        #expect(text.contains(marker))
+        try text.replacingOccurrences(of: marker, with: "\"email\":42").write(to: url, atomically: true, encoding: .utf8)
+        let store = HistoryStore(fileURL: url)
+        #expect(await store.all().map(\.email) == ["p3@example.com", "p1@example.com"])
+        try await store.add([result(4)])
+        #expect(try setAside(url).count == 1)
+    }
+
+    @Test func bulkResultsAreSavedTogether() async throws {
+        let url = tempURL()
+        let store = HistoryStore(fileURL: url)
+        try await store.add((0..<HistoryStore.limit).map(result))
+        let time = await ContinuousClock().measure { for n in 0..<2_000 { await store.addSoon([result(n)]) } }
+        print("PERF 2,000 bulk results into a full history: \(time)")
+        #expect(time < .seconds(5))
+        try await store.flush()
+        let saved = await HistoryStore(fileURL: url).all()
+        #expect(saved.count == HistoryStore.limit)
+        #expect(saved.first?.email == "p1999@example.com")
+    }
+
+    @Test func bulkResultsAreSavedWithoutAskingToo() async throws {
+        let url = tempURL()
+        let store = HistoryStore(fileURL: url, saveDelay: .milliseconds(50))
+        await store.addSoon([result(1)])
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: url.path) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await HistoryStore(fileURL: url).all().count == 1)
     }
 }

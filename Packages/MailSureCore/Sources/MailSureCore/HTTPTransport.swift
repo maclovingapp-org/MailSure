@@ -8,7 +8,12 @@ public protocol HTTPTransport: Sendable {
 public struct URLSessionTransport: HTTPTransport {
     let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    /// Keeps nothing on disk: answers from Fly.io contain the server's secret, and `URLSession.shared` has a disk cache.
+    private static let ephemeral = URLSession(configuration: .ephemeral)
+
+    public init() { self.init(session: Self.ephemeral) }
+
+    init(session: URLSession) {
         self.session = session
     }
 

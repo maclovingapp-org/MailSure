@@ -260,11 +260,9 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					C5C165B81CA4C7FDD0A2C4A0 = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 					D0894D61BF3EBBE2206730A8 = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -279,7 +277,8 @@
 			mainGroup = 82692581E9E4664F376BAE82;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				AAF20CFF1F0AFF61E7C8B078 /* XCRemoteSwiftPackageReference "macloving-kit" */,
+				2A12B13A6F0D6D7F4FC07D9B /* XCRemoteSwiftPackageReference "MaclovingKit" */,
+				BD362A2B1B2B02686F1C3B31 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				79C561D24F5AB88B5DE94DC0 /* XCLocalSwiftPackageReference "Packages/MailSureCore" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -595,12 +594,20 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		AAF20CFF1F0AFF61E7C8B078 /* XCRemoteSwiftPackageReference "macloving-kit" */ = {
+		2A12B13A6F0D6D7F4FC07D9B /* XCRemoteSwiftPackageReference "MaclovingKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/maclovingapp-org/macloving-kit";
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 1.0.0;
+			};
+		};
+		BD362A2B1B2B02686F1C3B31 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -612,12 +619,12 @@
 		};
 		BC0364A816E1D72627687D93 /* MaclovingOnboarding */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = AAF20CFF1F0AFF61E7C8B078 /* XCRemoteSwiftPackageReference "macloving-kit" */;
+			package = 2A12B13A6F0D6D7F4FC07D9B /* XCRemoteSwiftPackageReference "MaclovingKit" */;
 			productName = MaclovingOnboarding;
 		};
 		C987030F43A33B6766D229FF /* MaclovingKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = AAF20CFF1F0AFF61E7C8B078 /* XCRemoteSwiftPackageReference "macloving-kit" */;
+			package = 2A12B13A6F0D6D7F4FC07D9B /* XCRemoteSwiftPackageReference "MaclovingKit" */;
 			productName = MaclovingKit;
 		};
 /* End XCSwiftPackageProductDependency section */

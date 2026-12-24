@@ -447,3 +447,35 @@ private func find(_ raw: String, recipient: String = "bob@there.example") -> Tes
         await connection.close()
     }
 }
+
+@Suite struct HostileServerTests {
+    @Test(arguments: ["{-5}", "{-9223372036854775808}", "{99999999999999999999}", "{}", "{abc}"])
+    func absurdLengthsAreRefusedNotFatal(length: String) async {
+        #expect(IMAPReader.literalSize("* 1 FETCH (BODY[] \(length)") == nil)
+        let server = FakeMailServer(greeting: "* OK hi\r\n") { line in
+            let tag = line.prefix { $0 != " " }
+            return "* 1 FETCH (BODY[] \(length)\r\n\(tag) OK done\r\n"
+        }
+        let reader = IMAPReader(account: account, password: "x", connect: { _ in server })
+        _ = try? await reader.signIn()
+        #expect(server.isClosed)
+    }
+
+    @Test func randomServerAnswersNeverCrash() async {
+        let pieces = ["* ", "a1 ", "OK", "NO", "{3}", "{-1}", "250", "250-", "+", "\"", "\\", "(", ")", "\r\n", "\n", "\0", "é", "SEARCH 1 -2 x", "LIST (\\Junk) \"/\" "]
+        for _ in 0..<2_000 {
+            let text = (0..<Int.random(in: 1...30)).map { _ in pieces.randomElement()! }.joined()
+            let server = FakeMailServer(greeting: text) { _ in text }
+            _ = try? await IMAPReader(account: account, password: "x", connect: { _ in server }).candidates(for: [(token, sentAt)])
+            let other = FakeMailServer(greeting: "220 " + text) { _ in text }
+            try? await SMTPSender(account: account, password: "x", connect: { _ in other }).send(Data("hi".utf8), to: "a@example.com")
+            _ = BounceParser.finding(in: "From: mailer-daemon\n\n" + text, token: token, recipient: "a@example.com")
+        }
+    }
+
+    /// Answers from Fly.io carry the server's secret, so nothing may reach a cache on disk.
+    @Test func answersAreNotCachedOnDisk() {
+        #expect((URLSessionTransport().session.configuration.urlCache?.diskCapacity ?? 0) == 0)
+        #expect(URLSessionTransport().session !== URLSession.shared)
+    }
+}
